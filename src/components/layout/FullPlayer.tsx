@@ -193,7 +193,10 @@ export function FullPlayer({
           {/* ---------- derecha (arriba en celular): lo que suena ---------- */}
           <aside
             className="flex min-h-0 flex-col gap-3 lg:order-2 lg:self-start"
-            style={leftHeight ? { height: leftHeight } : undefined}
+            // al menos el alto de la tarjeta de la izquierda (así "Audios de este tema" llena hasta
+            // abajo), pero puede crecer: con una secuencia sonando va la portada cuadrada, más alta que
+            // el video, y con un alto fijo la lista de audios quedaba aplastada y se salía de la tarjeta
+            style={leftHeight ? { minHeight: leftHeight } : undefined}
           >
             <section className="surface-card overflow-hidden rounded-3xl">
               <p className="pt-4 text-center text-sm font-semibold text-foreground/90">
@@ -250,7 +253,7 @@ export function FullPlayer({
                   Este tema no tiene otros audios.
                 </p>
               ) : (
-                <ul className="max-h-64 min-h-0 space-y-1 overflow-y-auto px-3 pb-3 lg:max-h-none lg:min-h-28 lg:flex-1">
+                <ul className="max-h-64 min-h-0 space-y-1 overflow-y-auto px-3 pb-3 lg:min-h-28 lg:flex-1">
                   {audioOptions.map((option) => (
                     <li key={option.key}>
                       <button

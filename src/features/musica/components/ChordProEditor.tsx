@@ -68,12 +68,14 @@ export function ChordProEditor({
             capa de colores queda más corta y, abajo de todo, desalineada con lo que se escribe */}
         {value.endsWith("\n") ? " " : null}
       </pre>
+      {/* keep-font-size: la regla de 16 px para celular (styles.css) achicaba solo el textarea y la
+          capa de colores quedaba más grande: al tocar, el cursor caía en otra palabra */}
       <textarea
         ref={textareaRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onScroll={syncScroll}
-        className={`${className} relative z-10 block [scrollbar-gutter:stable] bg-transparent text-transparent caret-foreground selection:bg-primary/30 selection:text-transparent`}
+        className={`${className} keep-font-size relative z-10 block [scrollbar-gutter:stable] bg-transparent text-transparent caret-foreground selection:bg-primary/30 selection:text-transparent`}
       />
     </div>
   );

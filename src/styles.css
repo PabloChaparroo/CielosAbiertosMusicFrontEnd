@@ -293,11 +293,13 @@
  * iPhone: Safari hace zoom solo al tocar un campo de texto con letra menor a 16 px, y el zoom no
  * se va hasta hacer pinch (la pantalla "queda agrandada"). En pantallas táctiles y chicas, todos
  * los campos van a 16 px. Sin esto había 12 campos de 12–14 px (buscadores, selects, fechas…).
+ * `keep-font-size`: campos que ya tienen 16 px o más y no se pueden tocar, como el editor de
+ * acordes (su capa de colores tiene que medir igual que el texto, si no el cursor cae en otro lado).
  */
 @media (pointer: coarse), (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
   select,
-  textarea {
+  textarea:not(.keep-font-size) {
     font-size: 16px;
   }
 }

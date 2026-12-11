@@ -20,6 +20,11 @@ export const SongLinksService = {
     });
   },
 
+  /** Cambia nombre, link, tipo u orden de un link (PATCH /links/:id) */
+  async update(id: string, input: Partial<CreateSongLinkInput>): Promise<SongLink> {
+    return apiRequest<SongLink>(`/links/${id}`, { method: "PATCH", body: input });
+  },
+
   async remove(id: string): Promise<void> {
     await apiRequest<void>(`/links/${id}`, { method: "DELETE" });
   },

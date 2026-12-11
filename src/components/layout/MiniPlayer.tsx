@@ -57,6 +57,8 @@ export function MiniPlayer() {
   // que el audio subido); "audio" = el usuario eligió el audio subido o una pista.
   const [source, setSource] = useState<"auto" | "audio">("auto");
   const [ytDuration, setYtDuration] = useState(0);
+  // duración real del audio que suena (una secuencia puede durar distinto que el video)
+  const [audioDuration, setAudioDuration] = useState(0);
   const stageRef = useRef<YoutubeStageHandle | null>(null);
   // lugar de la portada en la pantalla completa: ahí se ubica el video
   const videoAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -454,7 +456,12 @@ export function MiniPlayer() {
 
   if (!current) return null;
 
-  const duration = useYoutube && ytDuration ? ytDuration : current.duration;
+  // la duración de lo que suena: la del video o la del audio cargado. Antes, con una secuencia se
+  // usaba la de la canción (la del video): si la secuencia era más larga, el tiempo y la barra
+  // avanzaban más lento que el audio
+  const duration = useYoutube
+    ? ytDuration || current.duration
+    : (resolved?.key === current.audioKey && audioDuration) || current.duration;
   const seconds = (progress / 100) * duration;
 
   return (
@@ -465,6 +472,11 @@ export function MiniPlayer() {
         ref={localRef}
         src={resolved?.url}
         onEnded={() => playbackRef.current.handleEnded()}
+        onEmptied={() => setAudioDuration(0)}
+        onDurationChange={(e) => {
+          const seconds = e.currentTarget.duration;
+          setAudioDuration(Number.isFinite(seconds) ? Math.round(seconds) : 0);
+        }}
         onTimeUpdate={(e) => {
           // la canción anterior todavía bajando: no mueve la barra de la nueva
           if (resolved?.key !== currentRef.current?.audioKey) return;

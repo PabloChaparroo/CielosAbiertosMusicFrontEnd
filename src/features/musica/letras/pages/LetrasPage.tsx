@@ -116,8 +116,10 @@ export function LetrasPage() {
               className="w-full rounded-full border border-border bg-secondary py-2 pr-3 pl-10 text-sm outline-none focus:border-primary/60"
             />
           </div>
+          {/* min-h-0: sin esto la lista no se achicaba al alto del panel (55vh en celular) y,
+              con una lista larga, quedaba cortada sin poder bajar */}
           <div
-            className={`relative grid transition-[grid-template-rows,opacity] duration-200 ease-out xl:flex-1 xl:grid-rows-[1fr] xl:opacity-100 ${searchOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+            className={`relative grid min-h-0 transition-[grid-template-rows,opacity] duration-200 ease-out xl:flex-1 xl:grid-rows-[1fr] xl:opacity-100 ${searchOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
           >
             <div className="min-h-0 overflow-y-auto p-2 xl:h-full">
               {!query && (

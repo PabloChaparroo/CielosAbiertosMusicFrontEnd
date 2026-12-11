@@ -5,6 +5,7 @@ import { looksLikeYoutube, parseYoutubeVideoId } from "@/lib/youtube";
 import { YoutubeIcon } from "@/components/common/YoutubeEmbed";
 import { ExternalLink, Link2, Plus, Trash2, X } from "lucide-react";
 import { useApp } from "@/hooks/useApp";
+import { SONG_LINKS_CHANGED_EVENT } from "@/components/layout/MiniPlayer";
 import {
   SongLinksService,
   type CreateSongLinkInput,
@@ -42,6 +43,8 @@ export function SongLinksModal({ song, onClose }: { song: Song; onClose: () => v
     const latest = songsRef.current.find((s) => s.id === song.id) ?? song;
     const videoId = youtubeVideoIdOf(next);
     updateSong({ ...latest, youtubeVideoId: videoId });
+    // el reproductor recarga los videos si este es el tema que suena
+    window.dispatchEvent(new CustomEvent(SONG_LINKS_CHANGED_EVENT, { detail: song.id }));
     // cambió el video principal: la duración de la canción pasa a ser la del video
     if (videoId && videoId !== latest.youtubeVideoId) void syncYoutubeDuration(song.id, videoId);
   };
@@ -77,7 +80,8 @@ export function SongLinksModal({ song, onClose }: { song: Song; onClose: () => v
       label: label.trim(),
       url: url.trim(),
       ...(type.trim() ? { type: type.trim() } : {}),
-      order: links.length,
+      // al final de la lista: con links.length, después de borrar uno podía repetir el orden de otro
+      order: links.reduce((max, link) => Math.max(max, (link.order ?? 0) + 1), 0),
     };
     try {
       const created = await SongLinksService.create(song.id, input);

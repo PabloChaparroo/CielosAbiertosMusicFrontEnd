@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { AudioTracksService } from "@/features/canciones/services/audio-tracks.service";
 import { SongLinksService } from "@/features/canciones/services/song-links.service";
-import { YoutubeEmbed, YoutubeIcon } from "@/components/common/YoutubeEmbed";
+import { YoutubeIcon } from "@/components/common/YoutubeEmbed";
 import { parseYoutubeVideoId } from "@/lib/youtube";
 import type { AudioTrack } from "@/features/canciones/types/audio-track";
 import { useApp } from "@/hooks/useApp";
@@ -30,6 +30,9 @@ import { buildQueue, pickNext, type QueueFilter } from "@/lib/queue";
 /** Evento para abrir "Pistas relacionadas" desde otra pantalla (ej. el título en Acordes, en celular) */
 export const OPEN_RELATED_TRACKS_EVENT = "miniplayer:open-related";
 
+/** Evento para avisar que cambiaron los links de una canción (detail: id de la canción) */
+export const SONG_LINKS_CHANGED_EVENT = "miniplayer:song-links-changed";
+
 export function MiniPlayer() {
   const { current, isPlaying, play, toggle, audioRef, songs } = useApp();
   const [expanded, setExpanded] = useState(false);
@@ -45,7 +48,8 @@ export function MiniPlayer() {
   const [tracksOpen, setTracksOpen] = useState(false);
   // videos de YouTube: los links relacionados de la canción cuya URL es de YouTube
   const [videos, setVideos] = useState<Array<{ id: string; label: string; videoId: string }>>([]);
-  const [openVideo, setOpenVideo] = useState<{ videoId: string; label: string } | null>(null);
+  // otro link de YouTube elegido para el tema que suena (null = el principal, su primer link)
+  const [ytPick, setYtPick] = useState<string | null>(null);
   const [mainAudioKey, setMainAudioKey] = useState<string | null>(null);
   // Qué suena: si la canción tiene video de YouTube, YouTube (decisión de Pablo: YouTube antes
   // que el audio subido); "audio" = el usuario eligió el audio subido o una pista.
@@ -67,7 +71,9 @@ export function MiniPlayer() {
   const currentRef = useRef(current);
   currentRef.current = current;
 
-  const ytId = current?.youtubeVideoId ?? null;
+  const mainYtId = current?.youtubeVideoId ?? null;
+  // el video que carga el reproductor: el elegido o, si no, el principal
+  const ytId = ytPick ?? mainYtId;
   const useYoutube = Boolean(ytId) && source === "auto";
 
   const activeTrack = tracks.find((track) => track.audioKey === current?.audioKey);
@@ -84,9 +90,23 @@ export function MiniPlayer() {
   // actual. No se precachea al listar canciones (las URLs firmadas expiran
   // en 1h, y listar 21 canciones no debería disparar 21 pedidos que capaz
   // nunca se usan).
+  const loadVideos = (songId: string) =>
+    SongLinksService.listBySong(songId)
+      .then((links) => {
+        const next = links.flatMap((link) => {
+          const videoId = parseYoutubeVideoId(link.url);
+          return videoId ? [{ id: link.id, label: link.label, videoId }] : [];
+        });
+        setVideos(next);
+        // si se borró el link que estaba sonando, vuelve al principal
+        setYtPick((pick) => (pick && next.some((v) => v.videoId === pick) ? pick : null));
+      })
+      .catch(() => setVideos([]));
+
   useEffect(() => {
     setTracks([]);
     setVideos([]);
+    setYtPick(null);
     setLoop(null);
     setSource("auto");
     setYtDuration(0);
@@ -96,17 +116,18 @@ export function MiniPlayer() {
     AudioTracksService.listBySong(currentSongId)
       .then(setTracks)
       .catch(() => setTracks([]));
-    SongLinksService.listBySong(currentSongId)
-      .then((links) =>
-        setVideos(
-          links.flatMap((link) => {
-            const videoId = parseYoutubeVideoId(link.url);
-            return videoId ? [{ id: link.id, label: link.label, videoId }] : [];
-          }),
-        ),
-      )
-      .catch(() => setVideos([]));
+    void loadVideos(currentSongId);
   }, [currentSongId]);
+
+  // se agregaron o borraron links del tema que suena (desde "Links relacionados"): se recargan
+  useEffect(() => {
+    const onChanged = (event: Event) => {
+      const songId = (event as CustomEvent<string>).detail;
+      if (songId && songId === currentRef.current?.id) void loadVideos(songId);
+    };
+    window.addEventListener(SONG_LINKS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(SONG_LINKS_CHANGED_EVENT, onChanged);
+  }, []);
 
   useEffect(() => {
     void loadYoutubeApi();
@@ -118,12 +139,17 @@ export function MiniPlayer() {
     return () => window.removeEventListener(OPEN_RELATED_TRACKS_EVENT, open);
   }, []);
 
-  // otros videos de YouTube de la canción (el principal ya suena en el reproductor)
-  const extraVideos = videos.filter((video) => video.videoId !== ytId);
-  const hasRelated = tracks.length > 0 || extraVideos.length > 0 || Boolean(ytId);
-  const openYoutube = (video: { videoId: string; label: string }) => {
+  // otros videos de YouTube de la canción, además del principal (su primer link de YouTube)
+  const extraVideos = videos.filter((video) => video.videoId !== mainYtId);
+  const mainVideoLabel = videos.find((video) => video.videoId === mainYtId)?.label;
+  const hasRelated = tracks.length > 0 || extraVideos.length > 0 || Boolean(mainYtId);
+  // elegir otro video lo carga en el mismo reproductor (antes abría una ventana aparte y quedaban
+  // dos "Sonando"); si estaba en pausa, arranca
+  const chooseVideo = (videoId: string | null) => {
     setTracksOpen(false);
-    setOpenVideo(video);
+    setYtPick(videoId);
+    setSource("auto");
+    if (!isPlaying) toggle();
   };
 
   useEffect(() => {
@@ -330,7 +356,7 @@ export function MiniPlayer() {
       play({ ...current!, audioKey });
     }
   };
-  const chooseYoutube = () => setSource("auto");
+  const chooseYoutube = () => chooseVideo(null);
 
   // Tocar el tema (portada o nombre) abre el reproductor a pantalla completa (sube desde abajo)
   const openTitle = () => {
@@ -361,9 +387,9 @@ export function MiniPlayer() {
       ? [
           {
             key: "yt:main",
-            label: "Video de YouTube",
+            label: mainVideoLabel ? `YouTube — ${mainVideoLabel}` : "Video de YouTube",
             kind: "youtube" as const,
-            active: useYoutube,
+            active: useYoutube && !ytPick,
           },
         ]
       : []),
@@ -387,13 +413,13 @@ export function MiniPlayer() {
       key: `yt:${video.id}`,
       label: `YouTube — ${video.label}`,
       kind: "youtube" as const,
-      active: openVideo?.videoId === video.videoId,
+      active: useYoutube && ytPick === video.videoId,
     })),
   ];
   const chooseAudioOption = (key: string) => {
     const video = extraVideos.find((v) => `yt:${v.id}` === key);
     if (key === "yt:main") chooseYoutube();
-    else if (video) openYoutube(video);
+    else if (video) chooseVideo(video.videoId);
     else chooseAudio(key);
   };
 
@@ -433,12 +459,14 @@ export function MiniPlayer() {
                   setTracksOpen(false);
                 }}
                 className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                  useYoutube ? "bg-primary/15 text-primary" : "hover:bg-secondary"
+                  useYoutube && !ytPick ? "bg-primary/15 text-primary" : "hover:bg-secondary"
                 }`}
               >
                 <YoutubeIcon />
-                <span className="min-w-0 flex-1 truncate">Video de YouTube</span>
-                {useYoutube ? <span className="text-xs">Activo</span> : null}
+                <span className="min-w-0 flex-1 truncate">
+                  {mainVideoLabel ?? "Video de YouTube"}
+                </span>
+                {useYoutube && !ytPick ? <span className="text-xs">Activo</span> : null}
               </button>
             ) : null}
             {mainAudioKey ? (
@@ -483,20 +511,23 @@ export function MiniPlayer() {
                 </button>
               );
             })}
-            {extraVideos.map((video) => (
-              <button
-                key={video.id}
-                type="button"
-                onClick={() => openYoutube(video)}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-secondary"
-              >
-                <YoutubeIcon />
-                <span className="min-w-0 flex-1 truncate">{video.label}</span>
-                <span className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  YouTube
-                </span>
-              </button>
-            ))}
+            {extraVideos.map((video) => {
+              const active = useYoutube && ytPick === video.videoId;
+              return (
+                <button
+                  key={video.id}
+                  type="button"
+                  onClick={() => chooseVideo(video.videoId)}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
+                    active ? "bg-primary/15 text-primary" : "hover:bg-secondary"
+                  }`}
+                >
+                  <YoutubeIcon />
+                  <span className="min-w-0 flex-1 truncate">{video.label}</span>
+                  {active ? <span className="text-xs">Activo</span> : null}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -689,13 +720,6 @@ export function MiniPlayer() {
           }}
           onEnded={() => playbackRef.current.handleEnded()}
           onOpenFull={openTitle}
-        />
-      ) : null}
-      {openVideo ? (
-        <YoutubeEmbed
-          videoId={openVideo.videoId}
-          title={openVideo.label}
-          onClose={() => setOpenVideo(null)}
         />
       ) : null}
     </div>

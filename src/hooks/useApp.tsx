@@ -176,7 +176,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       songs,
       songsLoadState,
       addSong: (song) => setSongs((prev) => [song, ...prev]),
-      updateSong: (song) => setSongs((prev) => prev.map((s) => (s.id === song.id ? song : s))),
+      updateSong: (song) => {
+        setSongs((prev) => prev.map((s) => (s.id === song.id ? song : s)));
+        // el tema que suena también (ej. se cambió su video): si no, el reproductor seguía con el
+        // anterior hasta volver a darle play. Se conserva el audio que está sonando
+        setCurrent((playing) =>
+          playing?.id === song.id ? { ...song, audioKey: playing.audioKey } : playing,
+        );
+      },
       removeSong: (id) => {
         setSongs((prev) => prev.filter((s) => s.id !== id));
         setSetlists((prev) =>

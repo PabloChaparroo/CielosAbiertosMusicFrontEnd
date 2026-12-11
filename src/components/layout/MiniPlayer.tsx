@@ -50,6 +50,8 @@ export function MiniPlayer() {
   const [videos, setVideos] = useState<Array<{ id: string; label: string; videoId: string }>>([]);
   // otro link de YouTube elegido para el tema que suena (null = el principal, su primer link)
   const [ytPick, setYtPick] = useState<string | null>(null);
+  // "Reproducir todos": al terminar un video de YouTube sigue el próximo link, en su orden
+  const [ytChain, setYtChain] = useState(false);
   const [mainAudioKey, setMainAudioKey] = useState<string | null>(null);
   // Qué suena: si la canción tiene video de YouTube, YouTube (decisión de Pablo: YouTube antes
   // que el audio subido); "audio" = el usuario eligió el audio subido o una pista.
@@ -107,6 +109,7 @@ export function MiniPlayer() {
     setTracks([]);
     setVideos([]);
     setYtPick(null);
+    setYtChain(false);
     setLoop(null);
     setSource("auto");
     setYtDuration(0);
@@ -145,6 +148,11 @@ export function MiniPlayer() {
   const hasRelated = tracks.length > 0 || extraVideos.length > 0 || Boolean(mainYtId);
   // elegir otro video lo carga en el mismo reproductor (antes abría una ventana aparte y quedaban
   // dos "Sonando"); si estaba en pausa, arranca
+  // los videos de YouTube del tema en el orden de sus links (el primero es el principal)
+  const youtubeOrder = [
+    ...new Set(videos.length ? videos.map((video) => video.videoId) : mainYtId ? [mainYtId] : []),
+  ];
+  const pickFor = (videoId: string) => (videoId === mainYtId ? null : videoId);
   const chooseVideo = (videoId: string | null) => {
     setTracksOpen(false);
     setYtPick(videoId);
@@ -302,6 +310,9 @@ export function MiniPlayer() {
   };
   // al terminar: el tramo vuelve a empezar; "repetir" vuelve al principio; si no, sigue la cola
   const handleEnded = () => {
+    // "Reproducir todos": el próximo video de YouTube del tema, si queda alguno
+    const nextVideo =
+      ytChain && useYoutube && ytId ? youtubeOrder[youtubeOrder.indexOf(ytId) + 1] : undefined;
     if (loop) {
       media.seek(loop.start);
       playMedia();
@@ -309,7 +320,13 @@ export function MiniPlayer() {
       media.seek(0);
       setProgress(0);
       playMedia();
-    } else playAt(1);
+    } else if (nextVideo) {
+      setProgress(0);
+      setYtPick(pickFor(nextVideo));
+    } else {
+      setYtChain(false);
+      playAt(1);
+    }
   };
   // mientras suena: al llegar al final del tramo, vuelve al principio del tramo
   const keepInLoop = (time: number) => {
@@ -349,6 +366,7 @@ export function MiniPlayer() {
 
   const chooseAudio = (audioKey: string) => {
     setSource("audio");
+    setYtChain(false);
     // play() con el mismo audio alterna play/pausa: si ya es el actual, solo se asegura que suene
     if (current?.audioKey === audioKey) {
       if (!isPlaying) toggle();
@@ -357,6 +375,16 @@ export function MiniPlayer() {
     }
   };
   const chooseYoutube = () => chooseVideo(null);
+  // reproduce todos los videos de YouTube del tema, uno tras otro, desde el primero
+  const playAllYoutube = () => {
+    const first = youtubeOrder[0];
+    if (!first) return;
+    setYtChain(true);
+    setProgress(0);
+    chooseVideo(pickFor(first));
+    // si ya sonaba ese mismo video, vuelve al principio
+    if (ytId === first) stageRef.current?.seek(0);
+  };
 
   // Tocar el tema (portada o nombre) abre el reproductor a pantalla completa (sube desde abajo)
   const openTitle = () => {
@@ -382,6 +410,7 @@ export function MiniPlayer() {
   }, [expanded]);
 
   // los mismos audios, para desplegarlos debajo del tema en la lista de la pantalla completa
+  // primero todos los de YouTube (en el orden de los links) y después el audio y las secuencias
   const fullAudioOptions: AudioOption[] = [
     ...(ytId
       ? [
@@ -393,6 +422,12 @@ export function MiniPlayer() {
           },
         ]
       : []),
+    ...extraVideos.map((video) => ({
+      key: `yt:${video.id}`,
+      label: `YouTube — ${video.label}`,
+      kind: "youtube" as const,
+      active: useYoutube && ytPick === video.videoId,
+    })),
     ...(mainAudioKey && current
       ? [
           {
@@ -408,12 +443,6 @@ export function MiniPlayer() {
       label: track.label,
       kind: "audio" as const,
       active: !useYoutube && current?.audioKey === track.audioKey,
-    })),
-    ...extraVideos.map((video) => ({
-      key: `yt:${video.id}`,
-      label: `YouTube — ${video.label}`,
-      kind: "youtube" as const,
-      active: useYoutube && ytPick === video.videoId,
     })),
   ];
   const chooseAudioOption = (key: string) => {
@@ -469,6 +498,23 @@ export function MiniPlayer() {
                 {useYoutube && !ytPick ? <span className="text-xs">Activo</span> : null}
               </button>
             ) : null}
+            {extraVideos.map((video) => {
+              const active = useYoutube && ytPick === video.videoId;
+              return (
+                <button
+                  key={video.id}
+                  type="button"
+                  onClick={() => chooseVideo(video.videoId)}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
+                    active ? "bg-primary/15 text-primary" : "hover:bg-secondary"
+                  }`}
+                >
+                  <YoutubeIcon />
+                  <span className="min-w-0 flex-1 truncate">{video.label}</span>
+                  {active ? <span className="text-xs">Activo</span> : null}
+                </button>
+              );
+            })}
             {mainAudioKey ? (
               <button
                 type="button"
@@ -507,23 +553,6 @@ export function MiniPlayer() {
                 >
                   {active ? <Play className="h-3.5 w-3.5" /> : <span className="w-3.5" />}
                   <span className="min-w-0 flex-1 truncate">{track.label}</span>
-                  {active ? <span className="text-xs">Activo</span> : null}
-                </button>
-              );
-            })}
-            {extraVideos.map((video) => {
-              const active = useYoutube && ytPick === video.videoId;
-              return (
-                <button
-                  key={video.id}
-                  type="button"
-                  onClick={() => chooseVideo(video.videoId)}
-                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                    active ? "bg-primary/15 text-primary" : "hover:bg-secondary"
-                  }`}
-                >
-                  <YoutubeIcon />
-                  <span className="min-w-0 flex-1 truncate">{video.label}</span>
                   {active ? <span className="text-xs">Activo</span> : null}
                 </button>
               );
@@ -688,6 +717,8 @@ export function MiniPlayer() {
               videoAnchorRef={videoAnchorRef}
               audioOptions={fullAudioOptions}
               onChooseAudio={chooseAudioOption}
+              onPlayAllYoutube={youtubeOrder.length > 1 ? playAllYoutube : undefined}
+              playingAllYoutube={ytChain && useYoutube}
               titleLabel={activeAudioLabel ?? current.title}
               subtitleLabel={
                 activeAudioLabel && !isMainAudio

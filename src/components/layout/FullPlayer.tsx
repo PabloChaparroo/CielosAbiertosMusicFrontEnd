@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   ChevronDown,
+  ListVideo,
   Music2,
   Pause,
   Play,
@@ -75,6 +76,8 @@ export function FullPlayer({
   videoAnchorRef,
   audioOptions,
   onChooseAudio,
+  onPlayAllYoutube,
+  playingAllYoutube = false,
   titleLabel,
   subtitleLabel,
 }: {
@@ -105,6 +108,9 @@ export function FullPlayer({
   videoAnchorRef: RefObject<HTMLDivElement | null>;
   audioOptions: AudioOption[];
   onChooseAudio: (key: string) => void;
+  /** reproducir todos los videos de YouTube del tema, uno tras otro (solo si hay más de uno) */
+  onPlayAllYoutube?: (() => void) | undefined;
+  playingAllYoutube?: boolean;
   titleLabel: string;
   subtitleLabel: string;
 }) {
@@ -245,9 +251,25 @@ export function FullPlayer({
 
             {/* audios del tema que suena: ocupa el resto de la columna, con scroll propio */}
             <section className="surface-card flex min-h-0 flex-col rounded-3xl lg:flex-1">
-              <p className="px-5 pt-4 pb-2 text-sm font-semibold text-foreground/90">
-                Audios de este tema
-              </p>
+              <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
+                <p className="text-sm font-semibold text-foreground/90">Audios de este tema</p>
+                {onPlayAllYoutube ? (
+                  // todos los videos de YouTube del tema, uno tras otro en el orden de los links
+                  <button
+                    type="button"
+                    onClick={onPlayAllYoutube}
+                    title="Reproducir todos los videos de YouTube, uno tras otro"
+                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      playingAllYoutube
+                        ? "border-primary/50 bg-primary/15 text-primary"
+                        : "border-border text-muted-foreground hover:border-primary/50 hover:text-primary"
+                    }`}
+                  >
+                    <ListVideo className="h-3.5 w-3.5" />
+                    {playingAllYoutube ? "Reproduciendo todos" : "Reproducir todos"}
+                  </button>
+                ) : null}
+              </div>
               {audioOptions.length === 0 ? (
                 <p className="px-5 pb-5 text-sm text-muted-foreground">
                   Este tema no tiene otros audios.

@@ -1,9 +1,17 @@
 import { useRef, type RefObject, type UIEvent } from "react";
 
-const tokenPattern = /(\([^()\n]+\)|\{[^}\n]+\}|\[[^\]\n]+\]|:\]|%|(?<!\w)-(?!\w))/g;
+const tokenPattern = /(\*[^*\n]+\*|\([^()\n]+\)|\{[^}\n]+\}|\[[^\]\n]+\]|:\]|%|(?<!\w)-(?!\w))/g;
 
 function highlightedParts(value: string) {
   return value.split(tokenPattern).map((part, index) => {
+    // título "*Se oye en las naciones*": en azul, como se ve en la hoja
+    if (/^\*[^*\n]+\*$/.test(part)) {
+      return (
+        <span key={index} className="font-semibold text-sky underline decoration-sky/40">
+          {part}
+        </span>
+      );
+    }
     if (/^\([^()\n]+\)$/.test(part)) {
       return (
         <span key={index} className="text-sky italic">

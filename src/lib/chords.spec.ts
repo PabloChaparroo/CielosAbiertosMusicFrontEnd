@@ -3,6 +3,7 @@ import {
   chartBars,
   chordsOnly,
   diatonicChords,
+  displayLyricsLines,
   lyricText,
   packChartRows,
   parseChordPro,
@@ -345,5 +346,40 @@ describe("lyricText — letra de Letra + acordes (pantalla y PDF)", () => {
   it("deja los guiones dentro de una palabra y saca los :] de repetición", () => {
     expect(lyricText("medio-día")).toBe("medio-día");
     expect(lyricText("te alabaré :]")).toBe("te alabaré");
+  });
+});
+
+describe("títulos *…* (el nombre de un tema dentro de otro)", () => {
+  it("una línea *texto* es un título: sección azul con el texto como se escribió", () => {
+    const lines = parseChordPro(
+      "[CORO]\n*Se Oye las Naciones*\n[Gm7]Se oye en las naciones",
+      0,
+      "C",
+    );
+    expect(lines[1]).toEqual({
+      kind: "section",
+      label: "Se Oye las Naciones",
+      notes: [],
+      isTitle: true,
+    });
+    expect(lines[0]).toMatchObject({ kind: "section", label: "CORO" });
+    expect(lines[0]).not.toHaveProperty("isTitle");
+  });
+
+  it("una línea de solo acordes antes de un título no se pega al título", () => {
+    const lines = parseChordPro("[G] [D]\n*Levántate*", 0, "C");
+    expect(lines[0]).toMatchObject({ kind: "line" });
+    expect(lines[1]).toMatchObject({ kind: "section", label: "Levántate", isTitle: true });
+  });
+
+  it("asteriscos en medio de una línea no la vuelven título", () => {
+    expect(parseChordPro("Hola *mundo* chau", 0, "C")[0]).toMatchObject({ kind: "line" });
+  });
+
+  it("en Letras el título también va como título", () => {
+    expect(displayLyricsLines("*Poderoso*\nTu eres poderoso")).toEqual([
+      { kind: "section", value: "Poderoso", isTitle: true },
+      { kind: "text", value: "Tu eres poderoso" },
+    ]);
   });
 });

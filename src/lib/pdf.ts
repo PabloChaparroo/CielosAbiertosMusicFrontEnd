@@ -8,7 +8,9 @@ const CHURCH = "Cielos Abiertos";
 /** Borde derecho del texto en la hoja A4 (mm), el mismo de la línea del encabezado */
 const PAGE_RIGHT = 196;
 /** Títulos de sección (VERSO, CORO…): más oscuros que los acordes y en negrita, que impresos se lean bien */
-const SECTION_COLOR = [150, 95, 10] as const;
+const SECTION_COLOR: readonly [number, number, number] = [150, 95, 10];
+/** Títulos "*…*" (el nombre de un tema dentro de otro, como en un popurrí): azul */
+const TITLE_COLOR: readonly [number, number, number] = [30, 90, 200];
 
 function header(doc: jsPDF, title: string, subtitle: string) {
   // sin fondo negro (gasta mucha tinta al imprimir): texto y una línea fina
@@ -52,10 +54,11 @@ export function exportLyricsPdf(song: Song) {
   const BOTTOM = 285;
   const SECTION_GAP = 8;
   const LINE = 5.5;
-  type Block = { title: string | null; lines: string[] };
+  type Block = { title: string | null; isTitle?: boolean; lines: string[] };
   const blocks: Block[] = [];
   displayLyricsLines(song.chordpro).forEach((line) => {
-    if (line.kind === "section") blocks.push({ title: line.value, lines: [] });
+    if (line.kind === "section")
+      blocks.push({ title: line.value, isTitle: Boolean(line.isTitle), lines: [] });
     else {
       if (!blocks.length) blocks.push({ title: null, lines: [] });
       blocks[blocks.length - 1]!.lines.push(line.value);
@@ -90,7 +93,7 @@ export function exportLyricsPdf(song: Song) {
     if (block.title) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(13);
-      doc.setTextColor(...SECTION_COLOR);
+      doc.setTextColor(...(block.isTitle ? TITLE_COLOR : SECTION_COLOR));
       doc.text(block.title, x, y);
       doc.setTextColor(20, 20, 20);
       y += 7;
@@ -158,7 +161,7 @@ export function exportChordsPdf(
     if (line.kind === "section") {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(size + 1);
-      doc.setTextColor(...SECTION_COLOR);
+      doc.setTextColor(...(line.isTitle ? TITLE_COLOR : SECTION_COLOR));
       doc.text(line.label, 14, y);
       drawNotes(doc, line.notes, 14 + doc.getTextWidth(line.label), y, size);
       doc.setTextColor(20, 20, 20);

@@ -296,9 +296,10 @@ function SongLyricsDetail({
    * aleja pellizcando (pedido de Pablo: antes la letra se apretaba para entrar).
    */
   const renderLyrics = (className: string, fontSize?: number, columns = false) => {
-    const blocks: Array<{ title: string | null; lines: string[] }> = [];
+    const blocks: Array<{ title: string | null; isTitle?: boolean; lines: string[] }> = [];
     displayLyricsLines(song.chordpro).forEach((line) => {
-      if (line.kind === "section") blocks.push({ title: line.value, lines: [] });
+      if (line.kind === "section")
+        blocks.push({ title: line.value, isTitle: Boolean(line.isTitle), lines: [] });
       else {
         if (!blocks.length) blocks.push({ title: null, lines: [] });
         blocks[blocks.length - 1]!.lines.push(line.value);
@@ -307,7 +308,10 @@ function SongLyricsDetail({
     const renderBlock = (block: (typeof blocks)[number], b: number) => (
       <div key={b} className="break-inside-avoid">
         {block.title ? (
-          <div className="mt-6 mb-3 text-xl font-semibold tracking-widest text-primary">
+          // un título "*…*" (nombre de un tema dentro de otro) va en azul y como se escribió
+          <div
+            className={`mt-6 mb-3 text-xl font-semibold ${block.isTitle ? "text-sky" : "tracking-widest text-primary"}`}
+          >
             {block.title}
           </div>
         ) : null}
@@ -346,7 +350,9 @@ function SongLyricsDetail({
         {blocks.map((block, b) => (
           <div key={b} className="break-inside-avoid">
             {block.title ? (
-              <div className="mt-6 mb-3 text-xl font-semibold tracking-widest text-primary">
+              <div
+                className={`mt-6 mb-3 text-xl font-semibold ${block.isTitle ? "text-sky" : "tracking-widest text-primary"}`}
+              >
                 {block.title}
               </div>
             ) : null}

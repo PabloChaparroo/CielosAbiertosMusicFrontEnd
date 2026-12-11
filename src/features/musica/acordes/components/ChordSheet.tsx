@@ -266,11 +266,12 @@ export function ChordSheet({
       return (
         <p
           key={i}
-          className="mt-6 mb-3 font-semibold tracking-widest text-primary"
+          // un título "*…*" (nombre de un tema dentro de otro) va en azul y como se escribió
+          className={`mt-6 mb-3 font-semibold ${line.isTitle ? "text-sky" : "tracking-widest text-primary"}`}
           style={{ fontSize: fontSize * 1.15 }}
         >
           {line.label}
-          {mode === "chords" ? ":" : ""}
+          {mode === "chords" && !line.isTitle ? ":" : ""}
           {line.notes.map((note, j) => (
             <NoteMark key={j} note={note} fontSize={fontSize} />
           ))}
@@ -459,14 +460,14 @@ function SectionRow({
   return (
     <>
       <p
-        className="font-semibold tracking-widest whitespace-nowrap text-primary"
+        className={`font-semibold whitespace-nowrap ${group.section?.isTitle ? "text-sky" : "tracking-widest text-primary"}`}
         style={{
           lineHeight: `${fontSize}px`,
           // si el primer renglón tiene notas arriba, el nombre se alinea con los compases
           paddingTop: hasNotesAbove(group.lines[0]) ? fontSize * 0.85 : 0,
         }}
       >
-        {group.section ? `${group.section.label}:` : ""}
+        {group.section ? `${group.section.label}${group.section.isTitle ? "" : ":"}` : ""}
       </p>
       <div>
         {/* notas del título ("[CORO] (suave)") van del lado de los acordes: si no, ensanchan

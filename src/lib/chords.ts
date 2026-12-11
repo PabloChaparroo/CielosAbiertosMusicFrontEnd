@@ -105,7 +105,9 @@ export interface ChordPair {
 }
 /** `notes` de una sección: anotaciones escritas al lado del título, ej. "[CORO] (suave)" */
 export type ParsedLine =
-  | { kind: "section"; label: string; notes: string[] }
+  /** `isTitle`: una línea "*Se oye en las naciones*" (el nombre de un tema dentro de otro, como
+   *  en un popurrí): se muestra como una sección pero en azul y con el texto como se escribió */
+  | { kind: "section"; label: string; notes: string[]; isTitle?: boolean }
   | { kind: "blank" }
   | { kind: "line"; pairs: ChordPair[] };
 
@@ -151,6 +153,12 @@ export function isSectionLabel(value: string): boolean {
 }
 
 /** true si la línea (sin notas) es un título de sección entre corchetes, ej. "[CORO]" */
+/** Texto de una línea de título "*…*" (sin los asteriscos), o null si la línea no es un título */
+export function titleOf(bare: string): string | null {
+  const match = bare.trim().match(/^\*([^*\n]+)\*$/);
+  return match ? match[1]!.trim() || null : null;
+}
+
 function isSectionLine(bare: string): boolean {
   const match = bare.match(/^\[([^\]]+)\]$/);
   return !!match && match[1]!.trim() !== "%" && isSectionLabel(match[1]!);
@@ -163,30 +171,35 @@ function isSectionLine(bare: string): boolean {
  */
 export function displayLyricsLines(
   body: string,
-): Array<{ kind: "section" | "text"; value: string }> {
-  return body.split("\n").flatMap<{ kind: "section" | "text"; value: string }>((raw) => {
-    const line = raw.replace(/\r/g, "");
-    const bare = extractNotes(line).text.trim();
-    const braceSection = bare.match(/^\{(.+)\}$/);
-    if (braceSection) return [{ kind: "section" as const, value: braceSection[1]!.toUpperCase() }];
-    const bracketSection = bare.match(/^\[([^\]]+)\]$/);
-    if (
-      bracketSection &&
-      bracketSection[1]!.trim() !== "%" &&
-      !isChartMarker(bracketSection[1]!) &&
-      isSectionLabel(bracketSection[1]!)
-    ) {
-      return [{ kind: "section" as const, value: bracketSection[1]!.toUpperCase() }];
-    }
-    const text = bare
-      .replace(/\[[^\]]+\]/g, "")
-      .replace(/:\]/g, "")
-      .replace(/(^|\s)-(?=\s|$)/g, "$1")
-      .replace(/\s{2,}/g, " ")
-      .trim();
-    if (!text && line.trim()) return [];
-    return [{ kind: "text" as const, value: text }];
-  });
+): Array<{ kind: "section" | "text"; value: string; isTitle?: boolean }> {
+  return body
+    .split("\n")
+    .flatMap<{ kind: "section" | "text"; value: string; isTitle?: boolean }>((raw) => {
+      const line = raw.replace(/\r/g, "");
+      const bare = extractNotes(line).text.trim();
+      const title = titleOf(bare);
+      if (title) return [{ kind: "section" as const, value: title, isTitle: true }];
+      const braceSection = bare.match(/^\{(.+)\}$/);
+      if (braceSection)
+        return [{ kind: "section" as const, value: braceSection[1]!.toUpperCase() }];
+      const bracketSection = bare.match(/^\[([^\]]+)\]$/);
+      if (
+        bracketSection &&
+        bracketSection[1]!.trim() !== "%" &&
+        !isChartMarker(bracketSection[1]!) &&
+        isSectionLabel(bracketSection[1]!)
+      ) {
+        return [{ kind: "section" as const, value: bracketSection[1]!.toUpperCase() }];
+      }
+      const text = bare
+        .replace(/\[[^\]]+\]/g, "")
+        .replace(/:\]/g, "")
+        .replace(/(^|\s)-(?=\s|$)/g, "$1")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+      if (!text && line.trim()) return [];
+      return [{ kind: "text" as const, value: text }];
+    });
 }
 
 /**
@@ -228,7 +241,8 @@ export function parseChordPro(body: string, semitones: number, targetKey: string
       currentBare && !isSectionLine(currentBare) && /^(?:\[[^\]]+\]\s*)+$/.test(currentBare);
     const next = sourceLines[index + 1];
     const nextText = next === undefined ? "" : extractNotes(next).text.trim();
-    const nextIsLyrics = nextText && !nextText.startsWith("[") && !nextText.startsWith("{");
+    const nextIsLyrics =
+      nextText && !nextText.startsWith("[") && !nextText.startsWith("{") && !titleOf(nextText);
 
     if (chordOnly && next !== undefined && nextIsLyrics) {
       normalizedLines.push(`${current}${next}`);
@@ -241,6 +255,8 @@ export function parseChordPro(body: string, semitones: number, targetKey: string
   return normalizedLines.map((line) => {
     if (!line.trim()) return { kind: "blank" as const };
     const { text: bare, notes } = extractNotes(line);
+    const title = titleOf(bare);
+    if (title) return { kind: "section" as const, label: title, notes, isTitle: true };
     const section = bare.trim().match(/^\{(.+)\}$/);
     if (section) return { kind: "section" as const, label: section[1]!.toUpperCase(), notes };
     const bracketSection = bare.trim().match(/^\[([^\]]+)\]$/);

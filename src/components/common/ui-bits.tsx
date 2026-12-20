@@ -160,7 +160,9 @@ export function Cover({
         sizes[size],
         className,
       )}
-      style={{ backgroundImage: song.cover }}
+      // con imagen (YouTube o portada subida) el gradiente queda de fondo mientras carga; sin
+      // imagen, fondo negro con el logo de Cielos Abiertos (antes quedaba solo el gradiente)
+      style={imageSrc ? { backgroundImage: song.cover } : undefined}
       aria-hidden
     >
       {imageSrc ? (
@@ -171,7 +173,12 @@ export function Cover({
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
         />
-      ) : null}
+      ) : (
+        // #0b0b0b: el mismo negro del fondo de la imagen del logo, así no se ve un cuadrado
+        <div className="flex h-full w-full items-center justify-center bg-[#0b0b0b]">
+          <img src="/icon-512.png" alt="" loading="lazy" className="h-3/4 w-3/4 object-contain" />
+        </div>
+      )}
     </div>
   );
 }

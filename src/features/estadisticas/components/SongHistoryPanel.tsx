@@ -48,7 +48,9 @@ export function SongHistoryPanel() {
   return (
     <div className="surface-card p-5 xl:col-span-2">
       <h3 className="mb-4 font-display text-lg font-semibold">Historial de una canción</h3>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* en celular: la canción en una fila entera y Desde / Hasta en dos columnas abajo (con los
+          campos a 16 px de celular no entraban en una fila y se cortaba el nombre) */}
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
         <select
           value={songId}
           onChange={(e) => {
@@ -56,7 +58,7 @@ export function SongHistoryPanel() {
             setShowDays(false);
           }}
           aria-label="Canción"
-          className={`${inputCls} min-w-0 flex-1 sm:flex-none`}
+          className={`${inputCls} col-span-2 w-full min-w-0 sm:w-auto sm:flex-none`}
         >
           <option value="">Elegí una canción…</option>
           {sortedSongs.map((s) => (
@@ -65,24 +67,24 @@ export function SongHistoryPanel() {
             </option>
           ))}
         </select>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
           Desde
           <input
             type="date"
             value={from}
             max={to}
             onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))}
-            className={inputCls}
+            className={`${inputCls} w-full min-w-0 sm:w-auto`}
           />
         </label>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
           Hasta
           <input
             type="date"
             value={to}
             min={from}
             onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))}
-            className={inputCls}
+            className={`${inputCls} w-full min-w-0 sm:w-auto`}
           />
         </label>
       </div>

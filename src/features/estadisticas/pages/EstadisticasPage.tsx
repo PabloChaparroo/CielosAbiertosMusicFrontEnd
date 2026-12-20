@@ -46,6 +46,13 @@ const monthLabel = (month: string) => {
   return new Date(y, m - 1, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" });
 };
 
+/** "Oct 2026": para los dos meses del rango, que en celular comparten una fila */
+const shortMonthLabel = (month: string) => {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const name = new Date(y, m - 1, 1).toLocaleDateString("es-AR", { month: "short" });
+  return `${name.replace(".", "")} ${y}`;
+};
+
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="surface-card p-5">
@@ -173,7 +180,9 @@ export function EstadisticasPage() {
       title="Estadísticas"
       subtitle="Qué está cantando la congregación"
       actions={
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        // en celular ocupa todo el ancho: Mes / Rango arriba y los meses abajo, repartidos (con
+        // los selects a 16 px de celular, el rango no entraba y se salía de la pantalla)
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
           <div className="flex rounded-full border border-border p-0.5">
             {(["mes", "rango"] as const).map((m) => (
               <button
@@ -192,7 +201,7 @@ export function EstadisticasPage() {
               value={month}
               onChange={(e) => setMonth(e.target.value)}
               aria-label="Mes"
-              className={selectCls}
+              className={`${selectCls} min-w-0 max-w-full`}
             >
               {monthOptions.map((m) => (
                 <option key={m} value={m}>
@@ -201,16 +210,16 @@ export function EstadisticasPage() {
               ))}
             </select>
           ) : (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-xs text-muted-foreground sm:flex sm:w-auto">
               <select
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
                 aria-label="Desde"
-                className={selectCls}
+                className={`${selectCls} w-full min-w-0 sm:w-auto`}
               >
                 {monthOptions.map((m) => (
                   <option key={m} value={m}>
-                    {monthLabel(m)}
+                    {shortMonthLabel(m)}
                   </option>
                 ))}
               </select>
@@ -219,11 +228,11 @@ export function EstadisticasPage() {
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
                 aria-label="Hasta"
-                className={selectCls}
+                className={`${selectCls} w-full min-w-0 sm:w-auto`}
               >
                 {monthOptions.map((m) => (
                   <option key={m} value={m}>
-                    {monthLabel(m)}
+                    {shortMonthLabel(m)}
                   </option>
                 ))}
               </select>

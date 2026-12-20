@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { EmptyState, Skeletons } from "@/components/common/ui-bits";
@@ -24,13 +25,17 @@ import {
 } from "../services/setlist-templates.service";
 import { matchesSearch } from "@/lib/search";
 import { nextTemplateName } from "../lib/template-name";
-import { isPlayed } from "../lib/setlist-status";
+import { isPlayed, localDay } from "../lib/setlist-status";
+import { Pager, usePaged } from "@/components/common/Pager";
 
 export function SetlistsPage() {
   const { setlists, setlistsLoadState, can, addSetlist, updateSetlist, removeSetlist, songs } =
     useApp();
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // historial: desde / hasta qué fecha (vacío = sin límite)
+  const [fromDay, setFromDay] = useState("");
+  const [toDay, setToDay] = useState("");
   const [modal, setModal] = useState(false);
   // lista predefinida de la que se arma el setlist nuevo (null = desde cero)
   const [fromTemplate, setFromTemplate] = useState<SetlistTemplate | null>(null);
@@ -57,6 +62,35 @@ export function SetlistsPage() {
     return () => clearTimeout(id);
   }, [notice]);
 
+  const createdTime = (setlist: (typeof setlists)[number]) =>
+    new Date(setlist.createdAt ?? setlist.date).getTime();
+  const sorted = [...setlists].sort((a, b) => createdTime(b) - createdTime(a));
+  // pasan solas al historial cuando pasa su fecha (ya no se mandan a mano)
+  const upcoming = sorted.filter((s) => !isPlayed(s.date));
+  // historial: busca por nombre de la lista o por canción ("¿cuándo tocamos Santo Espíritu?")
+  const songTitleOf = (id: string) => songs.find((so) => so.id === id)?.title ?? "";
+  const playsSong = (s: (typeof setlists)[number]) =>
+    query.trim() !== "" && s.items.some((it) => matchesSearch(query, songTitleOf(it.songId)));
+  // filtro por fechas del servicio ("AAAA-MM-DD", hora local; vacío = sin límite)
+  const inRange = (s: (typeof setlists)[number]) => {
+    const day = localDay(new Date(s.date));
+    return (!fromDay || day >= fromDay) && (!toDay || day <= toDay);
+  };
+  // el historial va por fecha del servicio, de la más reciente a la más vieja
+  const past = setlists
+    .filter((s) => isPlayed(s.date))
+    .filter((s) => matchesSearch(query, s.title) || playsSong(s))
+    .filter(inRange)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  // buscando una canción: cuántas veces se tocó y cuándo fue la última (por fecha del servicio)
+  const songHits = past.filter(playsSong);
+  const lastPlayed = songHits.reduce<string | null>(
+    (latest, s) => (latest === null || s.date > latest ? s.date : latest),
+    null,
+  );
+  // de a 10 listas; vuelve a la página 1 al buscar o cambiar las fechas
+  const pastPage = usePaged(past, 10, `${query}|${fromDay}|${toDay}`);
+
   if (setlistsLoadState === "loading") {
     return (
       <AppLayout title="Listas de canciones" subtitle="Servicios, ensayos y eventos especiales">
@@ -76,25 +110,6 @@ export function SetlistsPage() {
       </AppLayout>
     );
   }
-
-  const createdTime = (setlist: (typeof setlists)[number]) =>
-    new Date(setlist.createdAt ?? setlist.date).getTime();
-  const sorted = [...setlists].sort((a, b) => createdTime(b) - createdTime(a));
-  // pasan solas al historial cuando pasa su fecha (ya no se mandan a mano)
-  const upcoming = sorted.filter((s) => !isPlayed(s.date));
-  // historial: busca por nombre de la lista o por canción ("¿cuándo tocamos Santo Espíritu?")
-  const songTitleOf = (id: string) => songs.find((so) => so.id === id)?.title ?? "";
-  const playsSong = (s: (typeof setlists)[number]) =>
-    query.trim() !== "" && s.items.some((it) => matchesSearch(query, songTitleOf(it.songId)));
-  const past = sorted
-    .filter((s) => isPlayed(s.date))
-    .filter((s) => matchesSearch(query, s.title) || playsSong(s));
-  // buscando una canción: cuántas veces se tocó y cuándo fue la última (por fecha del servicio)
-  const songHits = past.filter(playsSong);
-  const lastPlayed = songHits.reduce<string | null>(
-    (latest, s) => (latest === null || s.date > latest ? s.date : latest),
-    null,
-  );
 
   // guardar como predefinida: primero se elige el nombre (viene uno automático, "Lista N")
   const askTemplateName = (target: (typeof setlists)[number]) => {
@@ -299,6 +314,44 @@ export function SetlistsPage() {
             />
           </div>
         </div>
+        {/* filtro por fechas del servicio */}
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+            Desde
+            <input
+              type="date"
+              value={fromDay}
+              max={toDay || undefined}
+              onChange={(e) => setFromDay(e.target.value)}
+              className="rounded-full border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-primary/60"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+            Hasta
+            <input
+              type="date"
+              value={toDay}
+              min={fromDay || undefined}
+              onChange={(e) => setToDay(e.target.value)}
+              className="rounded-full border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-primary/60"
+            />
+          </label>
+          {fromDay || toDay ? (
+            <button
+              type="button"
+              onClick={() => {
+                setFromDay("");
+                setToDay("");
+              }}
+              className="flex items-center gap-1 rounded-full border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" /> Limpiar fechas
+            </button>
+          ) : null}
+          <span className="ml-auto text-xs text-muted-foreground">
+            {past.length} {past.length === 1 ? "lista" : "listas"}
+          </span>
+        </div>
         {songHits.length && lastPlayed ? (
           <p className="mb-4 text-sm text-muted-foreground">
             Se tocó en{" "}
@@ -318,7 +371,7 @@ export function SetlistsPage() {
           </p>
         ) : null}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-          {past.map((s) => (
+          {pastPage.pageItems.map((s) => (
             <SetlistCard
               key={s.id}
               s={s}
@@ -329,6 +382,14 @@ export function SetlistsPage() {
             />
           ))}
         </div>
+        {past.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground">
+            {query || fromDay || toDay
+              ? "No hay listas que coincidan con la búsqueda o las fechas."
+              : "Todavía no hay listas en el historial."}
+          </p>
+        ) : null}
+        <Pager page={pastPage.page} pages={pastPage.pages} onChange={pastPage.setPage} />
       </section>
 
       {notice ? (

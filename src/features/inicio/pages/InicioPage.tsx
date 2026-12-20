@@ -8,6 +8,7 @@ import { currentMonthKey } from "@/lib/month";
 import { ProximasSection } from "../components/ProximasSection";
 import { TagList } from "@/components/common/TagList";
 import { isPlayed } from "@/features/musica/setlists/lib/setlist-status";
+import { playsFromSetlists, toLocalDay } from "@/features/estadisticas/lib/stats";
 import { RisingParticles } from "@/components/common/RisingParticles";
 
 /** Partículas doradas de la portada: posición (%), tamaño (px) y ritmo fijos, así no saltan */
@@ -67,7 +68,15 @@ export function InicioPage() {
     .sort((a, b) => (b.playsByMonth[month] ?? 0) - (a.playsByMonth[month] ?? 0))
     .slice(0, 8);
   const latest = [...songs].slice(0, 5);
-  const songOfMonth = top[0];
+  // la más tocada del mes: en cuántas listas de este mes que ya se tocaron aparece (las mismas
+  // cuentas que Estadísticas). Antes era "Canción del mes", por reproducciones en la app
+  const monthOfLists = toLocalDay(new Date()).slice(0, 7);
+  const mostPlayed = canSeeSetlists
+    ? playsFromSetlists(songs, setlists)
+        .map((song) => ({ song, times: song.playsByMonth[monthOfLists] ?? 0 }))
+        .filter((entry) => entry.times > 0)
+        .sort((a, b) => b.times - a.times)[0]
+    : undefined;
   const favSongs = songs.filter((s) => favorites.includes(s.id));
   // próximas a sacar: las más recientemente marcadas primero
   // los invitados no ven las próximas a sacar (son del equipo: pedido de Pablo)
@@ -237,17 +246,21 @@ export function InicioPage() {
                 </Link>
               ) : null}
 
-              {songOfMonth ? (
+              {mostPlayed ? (
                 <div className="surface-card p-5">
                   <Flame className="mb-3 h-5 w-5 text-primary" />
                   <p className="text-xs tracking-widest text-muted-foreground uppercase">
-                    Canción del mes
+                    Más tocada del mes
                   </p>
                   <div className="mt-2 flex items-center gap-3">
-                    <Cover song={songOfMonth} size="sm" />
+                    <Cover song={mostPlayed.song} size="sm" />
                     <div className="min-w-0">
-                      <p className="truncate font-semibold">{songOfMonth.title}</p>
-                      <p className="truncate text-sm text-muted-foreground">{songOfMonth.artist}</p>
+                      <p className="truncate font-semibold">{mostPlayed.song.title}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {mostPlayed.times === 1
+                          ? "En 1 lista este mes"
+                          : `En ${mostPlayed.times} listas este mes`}
+                      </p>
                     </div>
                   </div>
                 </div>
